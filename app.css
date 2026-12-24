@@ -1,0 +1,34 @@
+body{margin:0;background:#f4f4f4;color:#222;font:14px/1.5 sans-serif}
+#app header{background:#fff;border-bottom:1px solid #ccc;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
+#app header b{font-size:18px}
+#app .sync{font-size:12px;color:#2e6b3a}
+#app .sync.err{color:#b45309}
+#app main{max-width:880px;margin:0 auto;padding:14px 14px calc(40px + env(safe-area-inset-bottom))}
+#app .next{background:#fff;border:1px solid #c9d3dc;border-left:5px solid #237a3a;border-radius:8px;padding:10px 14px;margin-bottom:14px}
+#app .label{color:#2e6b3a;font-weight:bold;font-size:13px}
+#app .title{font-size:17px;font-weight:bold;display:flex;flex-wrap:wrap;gap:0 16px}
+#app .detail{font-size:13px;color:#444;white-space:pre-line}
+#app .detail.ng{color:#b80000;font-weight:bold}
+#app .detail.ok{color:#15803d;font-weight:bold}
+#app .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#app button{font-family:inherit;color:#1f2a33;cursor:pointer}
+#app .btns button{height:36px;padding:0 14px;border:1px solid #8f9aa3;border-radius:18px;background:linear-gradient(#fff,#e9edf0);font-size:14px}
+#app .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#app .big{background:#fff;border:2px solid #237a3a;border-radius:12px;padding:16px;min-height:92px;display:flex;gap:14px;align-items:center;text-align:left}
+#app .big.r{border-color:#bf0000}
+#app .big:hover,#app .row:enabled:hover{background:#f3f7fb}
+#app .icon{flex:none;width:36px;font-size:32px;line-height:1;text-align:center}
+#app .r .icon{height:36px;border-radius:50%;background:#bf0000;color:#fff;font:bold 20px/36px Arial,sans-serif}
+#app .big b{display:block;font-size:18px}
+#app .big small{font-size:13px;color:#555}
+#app h2{font-size:14px;margin:18px 0 6px;color:#444}
+#app .rows{background:#fff;border:1px solid #ccc;border-radius:8px;overflow:hidden}
+#app .row{display:flex;width:100%;align-items:center;gap:10px;padding:11px 14px;border:0;border-bottom:1px solid #e8e8e8;background:#fff;font-size:15px;text-align:left}
+#app .row:last-child{border-bottom:0}
+#app .row em{margin-left:auto;font-style:normal;font-size:12px;color:#666}
+#app .row:disabled{color:#757575;cursor:default}
+#app .row:disabled span:first-child{filter:grayscale(1);opacity:.6}
+#app .foot{margin-top:14px;font-size:12px;color:#666}
+#app label{display:block;margin-top:12px;font-weight:bold;font-size:13px}
+#app input{box-sizing:border-box;width:100%;height:40px;margin-top:4px;padding:0 10px;border:1px solid #8f9aa3;border-radius:6px;font-size:16px}
+@media (max-width:599px){#app .grid{grid-template-columns:1fr}}
