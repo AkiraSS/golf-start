@@ -3,12 +3,12 @@
 // 予定は Google ドライブの窓口(Apps Script)から読むだけで、書き込まない。URL・合言葉・予定はこの端末の中だけに置く。
 (function () {
   'use strict';
-  const APP_NAME = 'Golf Planner', APP_VER = '0.1 test';
+  const APP_NAME = 'Golf Planner', APP_VER = '0.1';
   const GORA = 'https://gora.golf.rakuten.co.jp/';
   const K_CFG = 'gs-drive', K_DATA = 'gs-data';
   const WD = '日月火水木金土';
   const app = document.getElementById('app');
-  const S = { view: 'home', busy: false, err: '' };
+  const S = { view: 'home', uid: '', busy: false, err: '' };
 
   const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
@@ -41,14 +41,66 @@
   function card(x, label) {
     const g = x.go || {}, mode = g.m || 'bus';
     const go = mode === 'bus' || mode === 'taxi' ? (x.train && x.train.label) || '未検索' : g.text || '未入力';
-    const bs = mode === 'bus' ? BUS[x.brsv && x.brsv.s] || ['バス予約 要確認(当日詳細で確かめてください)', ''] : null;
-    const wx = '#ga-wx=' + encodeURIComponent(x.cid || '') + '_' + String(x.date || '').replace(/-/g, '') + '_' + String(x.start || '').replace(':', '');
+    const bv = x.brsv && x.brsv.s, bs = mode === 'bus' ? BUS[bv] || [BRSV[bv] ? 'バス予約: ' + BRSV[bv] : 'バス予約 要確認', ''] : null;
     return h('div', 'next', label ? h('div', 'label', label) : null,
       h('div', 'title', h('span', '', md(x.date) + ' ' + hm(x.start)), h('span', '', nameOf(x))),
       h('div', 'detail', '行き ' + go),
       mode === 'bus' && x.bus && x.bus.dep ? h('div', 'detail', 'バス ' + hm(x.bus.dep) + (x.bus.st ? ' ' + x.bus.st + '駅' : '')) : null,
       bs ? h('div', 'detail ' + bs[1], bs[0]) : null,
-      h('div', 'btns', btn('', () => openGora('#ga-rv=' + encodeURIComponent(x.uid)), '📅 当日詳細 ↗'), x.cid ? btn('', () => openGora(wx), '🌤 天気 ↗') : null));
+      h('div', 'btns', btn('', () => goView('day', x.uid), '📅 当日詳細'), wxBtn(x)));
+  }
+  const wxBtn = (x) => {
+    if (!x.cid) return null;
+    const wx = '#ga-wx=' + encodeURIComponent(x.cid || '') + '_' + String(x.date || '').replace(/-/g, '') + '_' + String(x.start || '').replace(':', '');
+    return btn('', () => openGora(wx), '🌤 天気 ↗');
+  };
+
+  // ---- 当日詳細(見るだけ)。項目と計算はスクリプトの当日詳細(src/reserved/reserved.js)に合わせる。
+  // GolfVisitDB から出す項目(取消料・練習場・バスの着時刻・電話など)はここには無い
+  const MODES = { bus: '電車+バス', taxi: '電車+TAXI', car: '車', oth: 'その他' };
+  const BRSV = { '完了': '予約 完了', '未了': '予約 未了', '幹事': '幹事 予約', '不要': '予約 不要', '車': '車 利用', 'TAXI': 'TAXI 利用' };
+  const LUNCH = { '付き': '◯', '別途': '✕', '不明': '？' };
+  const FEES = [['b', '基準額', 1], ['p', '人数割増', 1], ['l', 'ロッカー', 1], ['c', 'カート乗入', 1], ['k', 'クーポン割引', -1], ['t', 'ポイント割引', -1]];
+  const num = (v) => parseInt(String(v == null ? '' : v).replace(/[^\d]/g, ''), 10) || 0;
+  const yen = (n) => '￥' + n.toLocaleString('ja-JP');
+  const noPref = (t) => String(t || '').replace(/[(（](?:北海道|東京都|京都府|大阪府|[^()（）]{2,3}県)[)）]/g, '');
+  const isTrain = (m) => m === 'bus' || m === 'taxi';
+  function feeText(x) {
+    if (!x.fee) return num(x.cost) ? yen(num(x.cost)) : '';
+    const sum = (o) => FEES.reduce((n, f) => n + num((o || {})[f[0]]) * f[2], 0);
+    const one = (o) => {
+      const ps = FEES.filter((f) => num((o || {})[f[0]]));
+      return yen(sum(o)) + (ps.length > 1 || (ps.length === 1 && ps[0][0] !== 'b') ? ' = ' + ps.map((f, i) => (f[2] < 0 ? (i ? ' − ' : '−') : (i ? ' + ' : '')) + f[1] + ' ' + yen(num(o[f[0]]))).join('') : '');
+    };
+    const all = Math.max(0, sum(x.fee) + sum(x.fee2));
+    if (!all) return '';
+    return x.fee2 ? '2人合計 ' + yen(all) + '\n1人目 ' + one(x.fee) + '\n2人目 ' + one(x.fee2) : one(x.fee);
+  }
+  function day() {
+    const x = items().find((y) => y.uid === S.uid);
+    const bar = h('div', 'btns', btn('', back, '← 戻る'));
+    if (!x) return [bar, h('h2', '', '📅 当日詳細'), h('div', 'detail', 'この予定は見つかりません。')];
+    const kv = (k, v) => (v ? h('div', 'kv', h('span', '', k), h('span', '', v)) : null);
+    const g = x.go || {}, b = x.back || {}, gm = g.m || 'bus', bm = b.m || 'bus';
+    const mode = (m, o) => (MODES[m] || '') + (m !== 'bus' && o.text ? ' : ' + o.text : '');
+    const train = (lab, t) => (!t ? [kv(lab, '未検索')] : [kv(lab, noPref(t.sum || t.label)),
+      t.rows && t.rows.length ? h('details', '', h('summary', '', '乗換の詳細'), h('div', 'scroll', h('table', '', ...t.rows.map((r) => h('tr', '', ...r.map((c) => h('td', '', noPref(c)))))))) : null]);
+    const bus = (o) => (o && o.dep ? hm(o.dep) + ' ' : '');
+    const f1 = isTrain(gm) && x.train ? +x.train.fare || 0 : 0, f2 = isTrain(bm) && x.ret ? +x.ret.fare || 0 : 0;
+    const rs = x.brsv || {};
+    return [bar, h('div', 'next',
+      h('div', 'label', '当日詳細'), h('div', 'title', nameOf(x)), x.pref ? h('div', 'detail', x.pref) : null,
+      h('hr'),
+      kv('日時', [x.date ? x.date.slice(0, 4) + '/' + md(x.date) : '', hm(x.start), x.hole].filter(Boolean).join(' ')),
+      kv('予約先', x.rsite), kv('参加者', x.members), kv('プレー代', feeText(x)), kv('昼食', x.lunch ? x.lunch + ' ' + (LUNCH[x.lunch] || '') : ''),
+      gm === 'bus' ? kv('バス予約', [BRSV[rs.s] || rs.s || '要確認', rs.note].filter(Boolean).join(' ・ ')) : null, kv('メモ', x.memo),
+      h('hr'), kv('行きの交通', mode(gm, g)), ...(isTrain(gm) ? train('行きの電車', x.train) : []),
+      gm === 'bus' ? kv('行きのバス', x.bus && x.bus.dep ? bus(x.bus) + x.bus.st + '駅' + (x.bus.bd ? '(' + x.bus.bd + ')' : '') + ' → クラブハウス' : '未選択') : null,
+      h('hr'), kv('帰りの交通', mode(bm, b)),
+      bm === 'bus' ? kv('帰りのバス', x.rbus && x.rbus.dep ? bus(x.rbus) + 'クラブハウス → ' + x.rbus.st + '駅' : '未選択') : null, ...(isTrain(bm) ? train('帰りの電車', x.ret) : []),
+      f1 || f2 ? h('hr') : null, f1 || f2 ? kv('交通費', yen(f1 + f2) + (f1 && f2 ? ' 往復' : ' 片道')) : null,
+      h('div', 'btns', wxBtn(x), btn('', () => openGora('#ga-rv=' + encodeURIComponent(x.uid)), '✎ 修正・取消料など ↗'))),
+    h('div', 'foot', '↗ は、スクリプトが入ったブラウザで使えます')];
   }
 
   async function sync() {
@@ -78,7 +130,10 @@
   };
   const paintSync = () => { const e = app.querySelector('.sync'); if (e) { e.textContent = syncText(); e.classList.toggle('err', !!S.err); } };
 
-  function go(v) { S.view = v; paint(); scrollTo(0, 0); }
+  // 画面の移動を履歴に入れ、Android の「戻る」で1つ前の画面に戻れるようにする
+  const show = (v, uid) => { S.view = v; S.uid = uid || ''; paint(); scrollTo(0, 0); };
+  function goView(v, uid) { history.pushState({ gs: v, uid: uid || '' }, ''); show(v, uid); }
+  const back = () => history.back();
   function home() {
     const all = items(), up = all.filter((x) => (x.date || '') >= today()), past = all.length - up.length;
     const big = (cls, icon, t, sub, fn) => btn('big ' + cls, fn, h('span', 'icon', icon), h('span', '', h('b', '', t), h('small', '', sub)));
@@ -89,17 +144,17 @@
         : h('div', 'next', h('div', 'label', '次のラウンド'), h('div', 'detail', load(K_CFG) ? 'これからの予定はありません。' : '下の「⚙ G.Drive 設定」を入れると、予定が出ます。')),
       h('div', 'grid',
         big('r', 'R', '楽天GORAで予約 ↗', '楽天GORAを開き、検索・一覧表示へ', () => openGora('')),
-        big('', '📅', 'ラウンド一覧 (' + up.length + '件)', '予約済の予定・交通・バス', () => go('list'))),
+        big('', '📅', 'ラウンド一覧 (' + up.length + '件)', '予約済の予定・交通・バス', () => goView('list'))),
       h('h2', '', 'その他'),
-      h('div', 'rows', row('🗂', '過去のラウンド', past + '件', past ? () => go('past') : null), row('📊', 'スコア一覧', '準備中'), row('🏌️', 'ギア購入記録', '準備中'), row('🗄', 'DB更新', '準備中')),
-      h('div', 'btns', btn('', load(K_CFG) ? sync : null, '🔄 予定を読み直す'), btn('', () => go('set'), '⚙ G.Drive 設定')),
+      h('div', 'rows', row('🗂', '過去のラウンド', past + '件', past ? () => goView('past') : null), row('📊', 'スコア一覧', '準備中'), row('🏌️', 'ギア購入記録', '準備中'), row('🗄', 'DB更新', '準備中')),
+      h('div', 'btns', btn('', load(K_CFG) ? sync : null, '🔄 予定を読み直す'), btn('', () => goView('set'), '⚙ G.Drive 設定')),
       h('div', 'foot', 'アプリ v' + APP_VER + ' ／ ↗ はブラウザで開きます'),
     ];
   }
   function list(past) {
     const a = items().filter((x) => ((x.date || '') < today()) === past);
     if (past) a.reverse();
-    return [h('div', 'btns', btn('', () => go('home'), '← メニュー')), h('h2', '', (past ? '過去のラウンド' : 'ラウンド一覧') + ' (' + a.length + '件)'),
+    return [h('div', 'btns', btn('', back, '← メニュー')), h('h2', '', (past ? '過去のラウンド' : 'ラウンド一覧') + ' (' + a.length + '件)'),
       ...(a.length ? a.map((x) => card(x, '')) : [h('div', 'detail', '予定はありません。')])];
   }
   function setting() {
@@ -112,10 +167,10 @@
       if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) { msg.textContent = 'URL の形が違います。…/exec で終わる URL を貼り付けてください。'; return; }
       if (!key) { msg.textContent = '合言葉を入れてください。'; return; }
       if (!save(K_CFG, { url: url, key: key })) { msg.textContent = 'この端末に保存できませんでした。'; return; }
-      go('home'); sync();
+      back(); sync();
     };
-    const del = () => { if (!confirm('この端末から、設定と読み込んだ予定を消しますか? ドライブの予定は消えません。')) return; localStorage.removeItem(K_CFG); localStorage.removeItem(K_DATA); S.err = ''; go('home'); };
-    return [h('div', 'btns', btn('', () => go('home'), '← メニュー')), h('h2', '', '⚙ G.Drive 設定'),
+    const del = () => { if (!confirm('この端末から、設定と読み込んだ予定を消しますか? ドライブの予定は消えません。')) return; localStorage.removeItem(K_CFG); localStorage.removeItem(K_DATA); S.err = ''; back(); };
+    return [h('div', 'btns', btn('', back, '← メニュー')), h('h2', '', '⚙ G.Drive 設定'),
       h('div', 'detail', 'スクリプトの「ドライブ設定」と同じものを入れます。この端末の中だけに保存します。'),
       h('label', '', 'Apps Script の URL', u), h('label', '', '合言葉', k), msg,
       h('div', 'btns', btn('', ok, '保存して読み込む'), load(K_CFG) ? btn('', del, 'この端末から消す') : null)];
@@ -124,9 +179,11 @@
     const v = S.view;
     app.replaceChildren(
       h('header', '', h('b', '', '⛳ ' + APP_NAME), h('span', 'sync' + (S.err ? ' err' : ''), syncText())),
-      h('main', '', ...(v === 'list' ? list(false) : v === 'past' ? list(true) : v === 'set' ? setting() : home())));
+      h('main', '', ...(v === 'list' ? list(false) : v === 'past' ? list(true) : v === 'day' ? day() : v === 'set' ? setting() : home())));
   }
 
+  history.replaceState({ gs: 'home', uid: '' }, ''); // 読み直したときはメニューから
+  addEventListener('popstate', (e) => { if (app.isConnected) show((e.state && e.state.gs) || 'home', e.state && e.state.uid); });
   paint();
   sync();
   document.addEventListener('visibilitychange', () => {
