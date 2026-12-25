@@ -3,7 +3,7 @@
 // 予定は Google ドライブの窓口(Apps Script)から読むだけで、書き込まない。URL・合言葉・予定はこの端末の中だけに置く。
 (function () {
   'use strict';
-  const APP_NAME = 'Golf Planner', APP_VER = '0.1 test2';
+  const APP_NAME = 'Golf Planner', APP_VER = '0.1';
   const GORA = 'https://gora.golf.rakuten.co.jp/';
   const K_CFG = 'gs-drive', K_DATA = 'gs-data';
   const WD = '日月火水木金土';
