@@ -36,9 +36,14 @@ body{margin:0;background:#f4f4f4;color:#222;font:14px/1.5 sans-serif}
 #app .kv{display:flex;gap:10px;padding:2px 0;font-size:14px;overflow-wrap:anywhere}
 #app .kv span:first-child{flex:none;width:76px;color:#2e6b3a;font-weight:bold;font-size:13px;line-height:21px}
 #app .kv span:last-child{white-space:pre-line;min-width:0}
-#app details{margin:2px 0 6px 86px;font-size:13px}
+#app details{margin:2px 0 6px;font-size:13px}
 #app summary{cursor:pointer;color:#1d4ed8;padding:4px 0}
-#app .scroll{overflow-x:auto}
-#app table{border-collapse:collapse}
-#app td{border-bottom:1px solid #e8e8e8;padding:3px 8px 3px 0;vertical-align:top;white-space:nowrap}
+#app .prep{margin:6px 0}
+#app .psum{font-size:12px;color:#555}
+#app .pway{font-size:12px;color:#1d4ed8}
+#app table.tl{border-collapse:collapse;width:100%;font-size:13px}
+#app .tl td{border-bottom:1px solid #eee;padding:2px 8px 2px 0;vertical-align:top;white-space:pre-line}
+#app .tl td.t{width:3.2em;white-space:nowrap}
+#app .tl td.s{font-weight:bold;white-space:nowrap}
+#app .tl tr.g td{color:#666;font-size:12px}
 @media (max-width:599px){#app .grid{grid-template-columns:1fr}}
