@@ -3,7 +3,7 @@
 // 予定は Google ドライブの窓口(Apps Script)から読むだけで、書き込まない。URL・合言葉・予定はこの端末の中だけに置く。
 (function () {
   'use strict';
-  const APP_NAME = 'Golf Planner', APP_VER = '0.2';
+  const APP_NAME = 'Golf Planner', APP_VER = '0.3 test';
   const GORA = 'https://gora.golf.rakuten.co.jp/';
   const K_CFG = 'gs-drive', K_DATA = 'gs-data';
   const WD = '日月火水木金土';
@@ -47,8 +47,12 @@
       h('div', 'detail', '行き ' + go),
       mode === 'bus' && x.bus && x.bus.dep ? h('div', 'detail', 'バス ' + hm(x.bus.dep) + (x.bus.st ? ' ' + x.bus.st + '駅' : '')) : null,
       bs ? h('div', 'detail ' + bs[1], bs[0]) : null,
-      h('div', 'btns', btn('', () => goView('day', x.uid), '📅 当日詳細'), wxBtn(x)));
+      h('div', 'btns', dayBtn(x), wxBtn(x)));
   }
+  // Windows では簡略版を飛ばして、スクリプトの当日詳細(ブラウザ)を直接開く。圏外のときはアプリの中で見る
+  const dayBtn = (x) => (/Windows/.test(navigator.userAgent) && navigator.onLine
+    ? btn('', () => openGora('#ga-rv=' + encodeURIComponent(x.uid)), '📅 当日詳細 ↗')
+    : btn('', () => goView('day', x.uid), '📅 当日詳細'));
   const wxBtn = (x) => {
     if (!x.cid) return null;
     const wx = '#ga-wx=' + encodeURIComponent(x.cid || '') + '_' + String(x.date || '').replace(/-/g, '') + '_' + String(x.start || '').replace(':', '');
@@ -60,17 +64,18 @@
   const MODES = { bus: '電車+バス', taxi: '電車+TAXI', car: '車', oth: 'その他' };
   const BRSV = { '完了': '予約 完了', '未了': '予約 未了', '幹事': '幹事 予約', '不要': '予約 不要', '車': '車 利用', 'TAXI': 'TAXI 利用' };
   const LUNCH = { '付き': '◯', '別途': '✕', '不明': '？' };
-  const FEES = [['b', '基準額', 1], ['p', '人数割増', 1], ['l', 'ロッカー', 1], ['c', 'カート乗入', 1], ['k', 'クーポン割引', -1], ['t', 'ポイント割引', -1]];
+  const FEES = [['b', '基準額', 1], ['p', '人数割増', 1], ['l', 'ロッカー', 1], ['h', '昼飯割増', 1], ['r', '練習場', 1], ['c', 'カート', 1], ['k', 'クーポン割引', -1], ['t', 'ポイント割引', -1], ['x', 'その他増額', 1], ['y', 'その他減額', -1]]; // 練習場 r = 数 rn × 単価 ru
   const num = (v) => parseInt(String(v == null ? '' : v).replace(/[^\d]/g, ''), 10) || 0;
   const yen = (n) => '￥' + n.toLocaleString('ja-JP');
   const noPref = (t) => String(t || '').replace(/[(（](?:北海道|東京都|京都府|大阪府|[^()（）]{2,3}県)[)）]/g, '');
   const isTrain = (m) => m === 'bus' || m === 'taxi';
   function feeText(x) {
     if (!x.fee) return num(x.cost) ? yen(num(x.cost)) : '';
-    const sum = (o) => FEES.reduce((n, f) => n + num((o || {})[f[0]]) * f[2], 0);
+    const val = (o, k) => (k === 'r' ? num((o || {}).rn) * num((o || {}).ru) : num((o || {})[k]));
+    const sum = (o) => FEES.reduce((n, f) => n + val(o, f[0]) * f[2], 0);
     const one = (o) => {
-      const ps = FEES.filter((f) => num((o || {})[f[0]]));
-      return yen(sum(o)) + (ps.length > 1 || (ps.length === 1 && ps[0][0] !== 'b') ? ' = ' + ps.map((f, i) => (f[2] < 0 ? (i ? ' − ' : '−') : (i ? ' + ' : '')) + f[1] + ' ' + yen(num(o[f[0]]))).join('') : '');
+      const ps = FEES.filter((f) => val(o, f[0]));
+      return yen(sum(o)) + (ps.length > 1 || (ps.length === 1 && ps[0][0] !== 'b') ? ' = ' + ps.map((f, i) => (f[2] < 0 ? (i ? ' − ' : '−') : (i ? ' + ' : '')) + f[1] + ' ' + (f[0] === 'r' ? num(o.rn) + '×' + yen(num(o.ru)) : yen(num(o[f[0]])))).join('') : '');
     };
     const all = Math.max(0, sum(x.fee) + sum(x.fee2));
     if (!all) return '';
