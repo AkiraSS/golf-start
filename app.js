@@ -3,7 +3,7 @@
 // 予定は Google ドライブの窓口(Apps Script)から読むだけで、書き込まない。URL・合言葉・予定はこの端末の中だけに置く。
 (function () {
   'use strict';
-  const APP_NAME = 'Golf Planner', APP_VER = '0.4 test4';
+  const APP_NAME = 'Golf Planner', APP_VER = '0.4 test5';
   const GORA = 'https://gora.golf.rakuten.co.jp/';
   const K_CFG = 'gs-drive', K_DATA = 'gs-data';
   const WD = '日月火水木金土';
@@ -138,7 +138,8 @@
     if (!d) { L.push([time(t + 5), '電車 乗車']); return res; }
     if (!rows) { L.push([time(toMin(d[1])), eki(d[2]) + ' 電車 乗車']); res.after.push([time(toMin(d[3])), eki(d[4]) + ' 到着']); }
     const at = toMin(d[3]) + wk2, go = dep != null ? dep : at + wt, late = Math.max(0, at - go);
-    res.after.push(bar('徒歩 ' + wk2 + '分').concat(walkUrl(eki(d[4]) || eki(g.to), g)), placeRow(time(at), '乗車場所 到着', place, placeUrl(g)), bar(late ? '⚠️ 車の出発に ' + late + '分 間に合いません' : '⌛️ 待時間 ' + (go - at) + '分'));
+    const exit = String(g.from || '').trim();
+    res.after.push(bar((exit ? exit + ' から ' : '') + '徒歩 ' + wk2 + '分').concat(walkUrl(exit || eki(d[4]) || eki(g.to), g)), placeRow(time(at), '乗車場所 到着', place, placeUrl(g)), bar(late ? '⚠️ 車の出発に ' + late + '分 間に合いません' : '⌛️ 待時間 ' + (go - at) + '分'));
     car(res.after, go);
     return res;
   }
