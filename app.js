@@ -3,7 +3,7 @@
 // 予定は Google ドライブの窓口(Apps Script)から読むだけで、書き込まない。URL・合言葉・予定はこの端末の中だけに置く。
 (function () {
   'use strict';
-  const APP_NAME = 'Golf Planner', APP_VER = '0.3';
+  const APP_NAME = 'Golf Planner', APP_VER = '0.4 test';
   const GORA = 'https://gora.golf.rakuten.co.jp/';
   const K_CFG = 'gs-drive', K_DATA = 'gs-data';
   const WD = '日月火水木金土';
@@ -39,8 +39,8 @@
   const nameOf = (x) => String(x.name || x.cid || '').replace(/\s*[(（]\s*旧\s*[:：]?[^()（）]*[)）]/g, '').trim();
   const BUS = { '完了': ['バス予約 完了', 'ok'], '不要': ['バス予約 不要', ''], '未了': ['バス予約 未了', 'ng'] };
   function card(x, label) {
-    const g = x.go || {}, mode = g.m || 'bus';
-    const go = mode === 'bus' || mode === 'taxi' ? (x.train && x.train.label) || '未検索' : g.text || '未入力';
+    const g = x.go || {}, mode = goMode(x);
+    const go = isTrain(mode) ? ((x.train && x.train.label) || '未検索') + (mode === 'traincar' ? ' → 車' : '') : mode === 'walkcar' ? ['車', hm(g.ride), g.place, g.text].filter(Boolean).join(' ') : g.text || '未入力';
     const bv = x.brsv && x.brsv.s, bs = mode === 'bus' ? BUS[bv] || [BRSV[bv] ? 'バス予約: ' + BRSV[bv] : 'バス予約 要確認', ''] : null;
     return h('div', 'next', label ? h('div', 'label', label) : null,
       h('div', 'title', h('span', '', md(x.date) + ' ' + hm(x.start)), h('span', '', nameOf(x))),
@@ -61,25 +61,36 @@
 
   // ---- 当日詳細(見るだけ)。項目と計算はスクリプトの当日詳細(src/reserved/reserved.js)に合わせる。
   // GolfVisitDB から出す項目(取消料・練習場・バスの着時刻・電話など)はここには無い
-  const MODES = { bus: '電車+バス', taxi: '電車+TAXI', car: '車', oth: 'その他' };
+  const MODES = { bus: '電車+バス', taxi: '電車+TAXI', car: '車', walkcar: '徒歩→車', traincar: '電車→車', oth: 'その他' };
+  const goMode = (x) => { const m = (x.go && x.go.m) || 'bus'; return m === 'car' ? 'walkcar' : m; }; // 前の版の行きの「車」は「徒歩→車」
   const BRSV = { '完了': '予約 完了', '未了': '予約 未了', '幹事': '幹事 予約', '不要': '予約 不要', '車': '車 利用', 'TAXI': 'TAXI 利用' };
   const LUNCH = { '付き': '◯', '別途': '✕', '不明': '？' };
   const FEES = [['b', '基準額', 1], ['p', '人数割増', 1], ['l', 'ロッカー', 1], ['h', '昼飯割増', 1], ['r', '練習場', 1], ['c', 'カート', 1], ['k', 'クーポン割引', -1], ['t', 'ポイント割引', -1], ['x', 'その他増額', 1], ['y', 'その他減額', -1]]; // 練習場 r = 数 rn × 単価 ru
   const num = (v) => parseInt(String(v == null ? '' : v).replace(/[^\d]/g, ''), 10) || 0;
   const yen = (n) => '￥' + n.toLocaleString('ja-JP');
   const noPref = (t) => String(t || '').replace(/[(（](?:北海道|東京都|京都府|大阪府|[^()（）]{2,3}県)[)）]/g, '');
-  const isTrain = (m) => m === 'bus' || m === 'taxi';
-  function feeText(x) {
-    if (!x.fee) return num(x.cost) ? yen(num(x.cost)) : '';
+  const isTrain = (m) => m === 'bus' || m === 'taxi' || m === 'traincar';
+  // プレー代の行 [見出し(2人合計・氏名), 内訳]
+  function feeRows(x) {
+    if (!x.fee) return num(x.cost) ? [['', yen(num(x.cost))]] : [];
     const val = (o, k) => (k === 'r' ? num((o || {}).rn) * num((o || {}).ru) : num((o || {})[k]));
     const sum = (o) => FEES.reduce((n, f) => n + val(o, f[0]) * f[2], 0);
+    const memo = (o, k) => String((k === 'x' && o.xm) || (k === 'y' && o.ym) || '');
+    const name = (o, i) => (o && o.n != null ? o.n : String((((load(K_DATA) || {}).names || {}).v || [])[i] || ''));
     const one = (o) => {
-      const ps = FEES.filter((f) => val(o, f[0]));
-      return yen(sum(o)) + (ps.length > 1 || (ps.length === 1 && ps[0][0] !== 'b') ? ' = ' + ps.map((f, i) => (f[2] < 0 ? (i ? ' − ' : '−') : (i ? ' + ' : '')) + f[1] + ' ' + (f[0] === 'r' ? num(o.rn) + '×' + yen(num(o.ru)) : yen(num(o[f[0]])))).join('') : '');
+      const ps = FEES.filter((f) => val(o, f[0]) || memo(o, f[0]));
+      return yen(sum(o)) + (ps.length > 1 || (ps.length === 1 && ps[0][0] !== 'b') ? ' = ' + ps.map((f, i) => (f[2] < 0 ? (i ? ' − ' : '−') : (i ? ' + ' : '')) + f[1] + ' ' + (f[0] === 'r' ? num(o.rn) + '×' + yen(num(o.ru)) : yen(num(o[f[0]]))) + (memo(o, f[0]) ? '(' + memo(o, f[0]) + ')' : '')).join('') : '');
     };
     const all = Math.max(0, sum(x.fee) + sum(x.fee2));
-    if (!all) return '';
-    return x.fee2 ? '2人合計 ' + yen(all) + '\n1人目 ' + one(x.fee) + '\n2人目 ' + one(x.fee2) : one(x.fee);
+    if (!all) return [];
+    if (!x.fee2) return [[name(x.fee, 0), one(x.fee)]];
+    return [['2人合計', yen(all)], [name(x.fee, 0) || '1人目', one(x.fee)], [name(x.fee2, 1) || '2人目', one(x.fee2)]];
+  }
+  function feeKv(x) {
+    const rows = feeRows(x);
+    if (!rows.length) return null;
+    const list = h('span', rows.length > 1 || rows[0][0] ? 'fees' : '', ...rows.reduce((o, r) => o.concat(rows.length > 1 || r[0] ? [h('b', '', r[0])] : [], [h('i', '', r[1])]), []));
+    return h('div', 'kv', h('span', '', 'プレー代'), list);
   }
   // 出発までの予定と乗換の表。分数と行き方の選び方はスクリプトの src/reserved/prep.js に合わせる
   const walk = (n, to) => ['徒歩 ' + n + '分', n, to], wait = (to) => ['⌛️ 5分', 5, to];
@@ -89,8 +100,40 @@
     keiyo: ['東京駅(京葉線・わかしお)：有楽町線移動', [walk(15, '月島駅 到着'), wait('電車 乗車(月島)'), ['🚃 5分', 5, '有楽町線：有楽町駅 到着'], walk(15, '京葉線 ホーム 到着'), wait('')]],
     takara: ['宝町駅(都営浅草線)：タクシー移動', [walk(5, 'タクシー乗場 到着'), wait('タクシー 乗車'), ['乗車 10分', 10, 'タクシー 到着'], walk(5, 'ホーム 到着'), wait('')]],
   };
+  // 徒歩→車・電車→車(スクリプトの src/reserved/move.js の rvCarPrep に合わせる)
+  function carPrep(x) {
+    const g = x.go || {}, p = x.prep || {}, gm = goMode(x);
+    const has = (v) => v != null && v !== '';
+    const wk = has(g.walk) ? num(g.walk) : 10, wt = has(g.wait) ? num(g.wait) : 5, drive = num(g.drive);
+    const ready = [20, 25, 30, 35].indexOf(+p.r) >= 0 ? +p.r : 20;
+    const min = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+    const label = String((x.train && x.train.label) || '');
+    const d = gm === 'traincar' ? /^\s*(\d{1,2}:\d{2})\s*([^→]+)→\s*(\d{1,2}:\d{2})\s*(.*)$/.exec(label) : null;
+    const st = d ? noPref(d[2]).trim() + '駅' : '駅';
+    const timed = gm === 'walkcar' ? min(g.ride) != null : !!d;
+    const steps = [['準備 ' + ready + '分', ready, '自宅 出発']].concat(gm === 'walkcar'
+      ? [walk(wk, (g.place || '乗車場所') + ' 到着'), ['⌛️ 待ち時間 ' + wt + '分', wt, '車に乗車']] : [walk(wk, st + ' 到着'), wait('')]);
+    let t = timed ? (gm === 'walkcar' ? min(g.ride) : min(d[1])) - steps.reduce((n, s) => n + s[1], 0) : 0;
+    const time = (n) => (timed ? p2(Math.floor(((n + 1440) % 1440) / 60)) + ':' + p2((n + 1440) % 60) : Math.floor(n / 60) + ':' + p2(n % 60));
+    const res = { timed: timed, wake: time(t), leave: time(t + ready), walkSum: (gm === 'walkcar' ? '乗車場所' : '駅') + 'まで徒歩 ' + wk + '分', name: MODES[gm], ready: ready, list: [[time(t), '起床']], after: [] };
+    steps.forEach((s) => { res.list.push(['', '｜', s[0]]); t += s[1]; if (s[2]) res.list.push([time(t), s[2]]); });
+    const car = (out, from) => { out.push(['', '｜', '🚗 車での移動時間 ' + (drive ? drive + '分' : '未入力')]); if (drive) out.push([time(from + drive), 'ゴルフ場 到着']); };
+    const rows = !!(x.train && x.train.rows && x.train.rows.length);
+    if (gm === 'walkcar') car(res.list, t);
+    else {
+      if (!d) res.list.push([time(t), '電車 乗車']);
+      else {
+        if (!rows) { res.list.push([time(min(d[1])), st + ' 電車 乗車']); res.after.push([time(min(d[3])), noPref(d[4]).trim() || '到着']); }
+        res.after.push(['', '｜', '⌛️ 待ち時間 ' + wt + '分'], [time(min(d[3]) + wt), '車に乗車']);
+        car(res.after, min(d[3]) + wt);
+      }
+    }
+    return res;
+  }
   function prep(x) {
-    const p = x.prep || {}, train = isTrain((x.go && x.go.m) || 'bus');
+    const gm = goMode(x);
+    if (gm === 'walkcar' || gm === 'traincar') return carPrep(x);
+    const p = x.prep || {}, train = isTrain(gm);
     const m = train ? /^\s*(\d{1,2}):(\d{2})\s*([^→]+)→/.exec((x.train && x.train.label) || '') : null;
     let way = p.w || '';
     if (!way && m) {
@@ -126,14 +169,14 @@
     const bar = h('div', 'btns', btn('', back, '← 戻る'));
     if (!x) return [bar, h('h2', '', '📅 当日詳細'), h('div', 'detail', 'この予定は見つかりません。')];
     const kv = (k, v) => (v ? h('div', 'kv', h('span', '', k), h('span', '', v)) : null);
-    const g = x.go || {}, b = x.back || {}, gm = g.m || 'bus', bm = b.m || 'bus';
+    const g = x.go || {}, b = x.back || {}, gm = goMode(x), bm = b.m || 'bus';
     const mode = (m, o) => (MODES[m] || '') + (m !== 'bus' && o.text ? ' : ' + o.text : '');
     const train = (lab, t, noDt) => (!t ? [kv(lab, '未検索')] : [kv(lab, noPref(t.sum || t.label)),
       !noDt && t.rows && t.rows.length ? h('details', '', h('summary', '', '乗換の詳細'), table(t.rows)) : null]);
-    const pp = prep(x), joined = !!(pp && pp.timed && x.train.rows && x.train.rows.length);
+    const pp = prep(x), joined = !!(pp && pp.timed && isTrain(gm) && x.train && x.train.rows && x.train.rows.length);
     const prepEls = !pp ? [] : !pp.list ? [kv('出発まで', pp.memo)] : [h('div', 'prep', h('b', '', '⏰ 出発までの予定'),
-      h('div', 'psum', pp.timed ? ['起床 ' + pp.wake, '自宅出発 ' + pp.leave, '駅まで' + pp.walk].join(' ／ ') : '行きの電車を選ぶと時刻になります(起床を 0:00 とした経過時間)'),
-      h('div', 'pway', pp.name + ' ・ 準備 ' + pp.ready + '分'), table(pp.list.concat(joined ? x.train.rows : [])))];
+      h('div', 'psum', pp.timed ? ['起床 ' + pp.wake, '自宅出発 ' + pp.leave, pp.walkSum || '駅まで' + pp.walk].join(' ／ ') : (gm === 'walkcar' ? '車に乗る時刻を入れると時刻になります' : '行きの電車を選ぶと時刻になります') + '(起床を 0:00 とした経過時間)'),
+      h('div', 'pway', pp.name + ' ・ 準備 ' + pp.ready + '分'), table(pp.list.concat(joined ? x.train.rows : [], pp.after || [])))];
     const bus = (o) => (o && o.dep ? hm(o.dep) + ' ' : '');
     const f1 = isTrain(gm) && x.train ? +x.train.fare || 0 : 0, f2 = isTrain(bm) && x.ret ? +x.ret.fare || 0 : 0;
     const rs = x.brsv || {};
@@ -141,7 +184,7 @@
       h('div', 'label', '当日詳細'), h('div', 'title', nameOf(x)), x.pref ? h('div', 'detail', x.pref) : null,
       h('hr'),
       kv('日時', [x.date ? x.date.slice(0, 4) + '/' + md(x.date) : '', hm(x.start), x.hole].filter(Boolean).join(' ')),
-      kv('予約先', x.rsite), kv('参加者', x.members), kv('プレー代', feeText(x)), kv('昼食', x.lunch ? x.lunch + ' ' + (LUNCH[x.lunch] || '') : ''),
+      kv('予約先', x.rsite), kv('参加者', x.members), feeKv(x), kv('昼食', x.lunch ? x.lunch + ' ' + (LUNCH[x.lunch] || '') : ''),
       gm === 'bus' ? kv('バス予約', [BRSV[rs.s] || rs.s || '要確認', rs.note].filter(Boolean).join(' ・ ')) : null, kv('メモ', x.memo),
       h('hr'), kv('行きの交通', mode(gm, g)), ...(isTrain(gm) ? train('行きの電車', x.train, joined) : []), ...prepEls,
       gm === 'bus' ? kv('行きのバス', x.bus && x.bus.dep ? bus(x.bus) + x.bus.st + '駅' + (x.bus.bd ? '(' + x.bus.bd + ')' : '') + ' → クラブハウス' : '未選択') : null,
@@ -163,7 +206,7 @@
       if (!j || !j.ok) throw new Error((j && j.err) || '返事の形が違います');
       // ドライブのファイルのうち、予定だけを端末に残す(電車の設定やルート記録は使わない)
       const it = (j.data && j.data.rsv && j.data.rsv.items) || {};
-      if (!save(K_DATA, { at: Date.now(), items: it })) throw new Error('端末に保存できません');
+      if (!save(K_DATA, { at: Date.now(), items: it, names: (j.data && j.data.rsv && j.data.rsv.names) || null })) throw new Error('端末に保存できません');
     } catch (e) {
       S.err = e.name === 'AbortError' ? '時間切れ' : e instanceof TypeError ? '通信エラー' : e instanceof SyntaxError ? '返事を読めません(URL と公開設定を確かめてください)' : e.message;
     } finally { clearTimeout(t); }
