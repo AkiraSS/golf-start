@@ -3,7 +3,7 @@
 // 予定は Google ドライブの窓口(Apps Script)から読むだけで、書き込まない。URL・合言葉・予定はこの端末の中だけに置く。
 (function () {
   'use strict';
-  const APP_NAME = 'Golf Planner', APP_VER = '0.4 test3';
+  const APP_NAME = 'Golf Planner', APP_VER = '0.4 test4';
   const GORA = 'https://gora.golf.rakuten.co.jp/';
   const K_CFG = 'gs-drive', K_DATA = 'gs-data';
   const WD = '日月火水木金土';
@@ -110,7 +110,7 @@
   const eki = (s) => { s = noPref(s).trim(); return !s || /駅$/.test(s) ? s : s + '駅'; };
   const bar = (text) => ['', '｜', text];
   const placeRow = (t, text, place, url) => (place ? [t, text, place, 'pl', url] : [t, text]);
-  const mapPoint = (u) => { const m = /!3d(-?[\d.]+)!4d(-?[\d.]+)/.exec(u || '') || /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(u || ''); return m ? m[1] + ',' + m[2] : ''; };
+  const mapPoint = (u) => { const q = /[?&]query=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/.exec(u || ''); const m = q || /!3d(-?[\d.]+)!4d(-?[\d.]+)/.exec(u || '') || /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(u || ''); return m ? m[1] + ',' + m[2] : ''; };
   const placeUrl = (o) => (/^https:/.test((o && o.placeUrl) || '') ? o.placeUrl : o && o.place ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(o.place) : '');
   const walkUrl = (from, o) => { const to = mapPoint(o && o.placeUrl) || String((o && o.place) || ''); return from && to ? 'https://www.google.com/maps/dir/?' + new URLSearchParams({ api: '1', travelmode: 'walking', origin: from, destination: to }).toString() : ''; };
   function carPrep(x) {
