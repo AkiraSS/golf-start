@@ -3,7 +3,7 @@
 // 予定は Google ドライブの窓口(Apps Script)から読むだけで、書き込まない。URL・合言葉・予定はこの端末の中だけに置く。
 (function () {
   'use strict';
-  const APP_NAME = 'Golf Planner', APP_VER = '0.4 test2';
+  const APP_NAME = 'Golf Planner', APP_VER = '0.4 test3';
   const GORA = 'https://gora.golf.rakuten.co.jp/';
   const K_CFG = 'gs-drive', K_DATA = 'gs-data';
   const WD = '日月火水木金土';
@@ -109,7 +109,10 @@
   const trainOf = (t) => /^\s*(\d{1,2}:\d{2})\s*([^→]+)→\s*(\d{1,2}:\d{2})\s*(.*)$/.exec(String((t && t.label) || ''));
   const eki = (s) => { s = noPref(s).trim(); return !s || /駅$/.test(s) ? s : s + '駅'; };
   const bar = (text) => ['', '｜', text];
-  const placeRow = (t, text, place) => (place ? [t, text, place, 'pl'] : [t, text]);
+  const placeRow = (t, text, place, url) => (place ? [t, text, place, 'pl', url] : [t, text]);
+  const mapPoint = (u) => { const m = /!3d(-?[\d.]+)!4d(-?[\d.]+)/.exec(u || '') || /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(u || ''); return m ? m[1] + ',' + m[2] : ''; };
+  const placeUrl = (o) => (/^https:/.test((o && o.placeUrl) || '') ? o.placeUrl : o && o.place ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(o.place) : '');
+  const walkUrl = (from, o) => { const to = mapPoint(o && o.placeUrl) || String((o && o.place) || ''); return from && to ? 'https://www.google.com/maps/dir/?' + new URLSearchParams({ api: '1', travelmode: 'walking', origin: from, destination: to }).toString() : ''; };
   function carPrep(x) {
     const g = x.go || {}, gm = goMode(x);
     const wk = minV(g.walk, 10), wk2 = minV(g.walk2, 5), wt = minV(g.wait, 5), drive = num(g.drive), dep = toMin(g.ride), place = g.place || '';
@@ -122,11 +125,11 @@
     const L = res.list;
     L.push([time(t), '起床'], bar('自宅での準備 ' + ready + '分'));
     t += ready;
-    L.push([time(t), '自宅 出発'], bar('徒歩 ' + wk + '分'));
+    L.push([time(t), '自宅 出発'], bar('徒歩 ' + wk + '分').concat(gm === 'walkcar' ? [walkUrl('自宅', g)] : []));
     t += wk;
     const car = (out, from) => { out.push([time(from), '車で出発'], bar('🚗 車移動 ' + (drive ? drive + '分' : '未入力'))); if (drive) out.push([time(from + drive), 'ゴルフ場 到着']); };
     if (gm === 'walkcar') {
-      L.push(placeRow(time(t), '乗車場所 到着', place), bar('⌛️ 待時間 ' + wt + '分'));
+      L.push(placeRow(time(t), '乗車場所 到着', place, placeUrl(g)), bar('⌛️ 待時間 ' + wt + '分'));
       car(L, t + wt);
       return res;
     }
@@ -135,7 +138,7 @@
     if (!d) { L.push([time(t + 5), '電車 乗車']); return res; }
     if (!rows) { L.push([time(toMin(d[1])), eki(d[2]) + ' 電車 乗車']); res.after.push([time(toMin(d[3])), eki(d[4]) + ' 到着']); }
     const at = toMin(d[3]) + wk2, go = dep != null ? dep : at + wt, late = Math.max(0, at - go);
-    res.after.push(bar('徒歩 ' + wk2 + '分'), placeRow(time(at), '乗車場所 到着', place), bar(late ? '⚠️ 車の出発に ' + late + '分 間に合いません' : '⌛️ 待時間 ' + (go - at) + '分'));
+    res.after.push(bar('徒歩 ' + wk2 + '分').concat(walkUrl(eki(d[4]) || eki(g.to), g)), placeRow(time(at), '乗車場所 到着', place, placeUrl(g)), bar(late ? '⚠️ 車の出発に ' + late + '分 間に合いません' : '⌛️ 待時間 ' + (go - at) + '分'));
     car(res.after, go);
     return res;
   }
@@ -147,7 +150,7 @@
     let t = timed ? out : 0;
     const L = [[time(t), 'ゴルフ場 出発'], bar('🚗 車移動 ' + (drive ? drive + '分' : '未入力'))];
     t += drive;
-    L.push([time(t), (g.place || '降車場所') + ' 降車']);
+    L.push(placeRow(time(t), '降車場所 降車', g.place, placeUrl(g)));
     const home = (from) => L.push(bar('徒歩 ' + hm2 + '分'), [time(from + hm2), '自宅 到着']);
     if (bm === 'carwalk') { home(t); return L; }
     const d = trainOf(x.ret), st = eki((d && d[2]) || g.st || '');
@@ -192,9 +195,10 @@
     let line = '', pos = '';
     return h('table', 'tl', ...rows.map((r) => {
       if (r.length === 2) return h('tr', '', tm(r[0]), td('s', r[1], 2));
-      if (r.length === 4 && r[3] === 'pl') { const e = h('td', 's', r[1], h('span', 'pl', r[2])); e.colSpan = 2; return h('tr', '', tm(r[0]), e); }
+      const link = (c, url, text) => { const a = h('a', c, text); a.href = url; a.target = '_blank'; a.rel = 'noopener'; return a; };
+      if (r[3] === 'pl') { const e = h('td', 's', r[1], link('pl', r[4], '🗺 ' + r[2])); e.colSpan = 2; return h('tr', '', tm(r[0]), e); }
       if (r[1] === '⇩') return h('tr', 'g', tm(''), td('', [r[1], r[2]].join(' '), 2));
-      if (r[1] === '｜' && r[2]) return h('tr', 'g', tm('｜'), td('gap', r[2], 2));
+      if (r[1] === '｜' && r[2]) { const e = td('gap', r[2], 2); if (r[3]) e.append(link('way', r[3], '🚶 ルートを地図で見る')); return h('tr', 'g', tm('｜'), e); }
       if (r[1] === '｜') return h('tr', 'g', tm('｜'), td('', [line, r[3]].filter((v) => v).join(' ') + (pos ? '\n' + pos : ''), 2));
       line = r[3] || ''; pos = r[4] || '';
       return h('tr', '', tm(r[0]), td('s', r[1]), td('', r[2]));
