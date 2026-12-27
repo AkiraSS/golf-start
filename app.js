@@ -3,7 +3,7 @@
 // 予定は Google ドライブの窓口(Apps Script)から読むだけで、書き込まない。URL・合言葉・予定はこの端末の中だけに置く。
 (function () {
   'use strict';
-  const APP_NAME = 'Golf Planner', APP_VER = '0.4 test6';
+  const APP_NAME = 'Golf Planner', APP_VER = '0.4 test7';
   const GORA = 'https://gora.golf.rakuten.co.jp/';
   const K_CFG = 'gs-drive', K_DATA = 'gs-data';
   const WD = '日月火水木金土';
@@ -27,9 +27,10 @@
   }
 
   // ---- 予定(ドライブの GORA_TrainRecord.json の rsv.items)
+  // 取り止めたラウンド(x.cancel)は出さない
   const items = () => {
     const d = load(K_DATA), it = d && d.items && typeof d.items === 'object' ? d.items : {};
-    return Object.entries(it).filter(([, x]) => x && !x.del).map(([uid, x]) => Object.assign({}, x, { uid: uid }))
+    return Object.entries(it).filter(([, x]) => x && !x.del && !x.cancel).map(([uid, x]) => Object.assign({}, x, { uid: uid }))
       .sort((a, b) => ((a.date || '') + (a.start || '')).localeCompare((b.date || '') + (b.start || '')));
   };
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
@@ -282,7 +283,7 @@
         big('r', 'R', '楽天GORAで予約 ↗', '楽天GORAを開き、検索・一覧表示へ', () => openGora('')),
         big('', '📅', 'ラウンド一覧 (' + up.length + '件)', '予約済の予定・交通・バス', () => goView('list'))),
       h('h2', '', 'その他'),
-      h('div', 'rows', row('🗂', '過去のラウンド', past + '件', past ? () => goView('past') : null), row('📊', 'スコア一覧', '準備中'), row('🏌️', 'ギア購入記録', '準備中'), row('🗄', 'DB更新', '準備中')),
+      h('div', 'rows', row('🗂', '過去のラウンド履歴', past + '件', past ? () => goView('past') : null), row('📊', 'スコア一覧', '準備中'), row('🏌️', 'ギア購入記録', '準備中'), row('🗄', 'DB更新', '準備中')),
       h('div', 'btns', btn('', load(K_CFG) ? sync : null, '🔄 予定を読み直す'), btn('', () => goView('set'), '⚙ G.Drive 設定')),
       h('div', 'foot', 'アプリ v' + APP_VER + ' ／ ↗ はブラウザで開きます'),
     ];
@@ -290,7 +291,7 @@
   function list(past) {
     const a = items().filter((x) => ((x.date || '') < today()) === past);
     if (past) a.reverse();
-    return [h('div', 'btns', btn('', back, '← メニュー')), h('h2', '', (past ? '過去のラウンド' : 'ラウンド一覧') + ' (' + a.length + '件)'),
+    return [h('div', 'btns', btn('', back, '← メニュー')), h('h2', '', (past ? '過去のラウンド履歴' : 'ラウンド一覧') + ' (' + a.length + '件)'),
       ...(a.length ? a.map((x) => card(x, '')) : [h('div', 'detail', '予定はありません。')])];
   }
   function setting() {
