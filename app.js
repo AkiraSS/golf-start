@@ -3,7 +3,7 @@
 // 予定は Google ドライブの窓口(Apps Script)から読むだけで、書き込まない。URL・合言葉・予定はこの端末の中だけに置く。
 (function () {
   'use strict';
-  const APP_NAME = 'Golf Planner', APP_VER = '0.4 test7';
+  const APP_NAME = 'Golf Planner', APP_VER = '0.4 test8';
   const GORA = 'https://gora.golf.rakuten.co.jp/';
   const K_CFG = 'gs-drive', K_DATA = 'gs-data';
   const WD = '日月火水木金土';
@@ -240,6 +240,9 @@
     h('div', 'foot', '↗ は、スクリプトが入ったブラウザで使えます')];
   }
 
+  // 空き容量が足りないときにブラウザがこのページの保存(G.Drive 設定)を消さないように頼む
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* 無視 */ }
+
   async function sync() {
     const c = load(K_CFG);
     if (!c || S.busy) return;
@@ -303,7 +306,7 @@
       const url = u.value.trim(), key = k.value.trim();
       if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) { msg.textContent = 'URL の形が違います。…/exec で終わる URL を貼り付けてください。'; return; }
       if (!key) { msg.textContent = '合言葉を入れてください。'; return; }
-      if (!save(K_CFG, { url: url, key: key })) { msg.textContent = 'この端末に保存できませんでした。'; return; }
+      if (!save(K_CFG, { url: url, key: key, at: Date.now() })) { msg.textContent = 'この端末に保存できませんでした。'; return; }
       back(); sync();
     };
     const del = () => { if (!confirm('この端末から、設定と読み込んだ予定を消しますか? ドライブの予定は消えません。')) return; localStorage.removeItem(K_CFG); localStorage.removeItem(K_DATA); S.err = ''; back(); };
