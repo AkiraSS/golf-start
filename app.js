@@ -3,7 +3,7 @@
 // 予定は Google ドライブの窓口(Apps Script)から読むだけで、書き込まない。URL・合言葉・予定はこの端末の中だけに置く。
 (function () {
   'use strict';
-  const APP_NAME = 'Golf Planner', APP_VER = '0.4 test8';
+  const APP_NAME = 'Golf Planner', APP_VER = '0.4 test9';
   const GORA = 'https://gora.golf.rakuten.co.jp/';
   const K_CFG = 'gs-drive', K_DATA = 'gs-data';
   const WD = '日月火水木金土';
@@ -17,8 +17,10 @@
   const p2 = (n) => String(n).padStart(2, '0');
 
   // ---- 楽天GORA は、スクリプトが入っているブラウザで開く(iPhone=Safari、Android=Edge、Windows=アプリを入れたブラウザ)
-  function openGora(hash) {
-    const url = GORA + (hash || ''), ua = navigator.userAgent;
+  const openGora = (hash) => openUrl(GORA + (hash || ''));
+  const MYPAGE = 'https://manager.gora.golf.rakuten.co.jp/?l-id=header-mypage';
+  function openUrl(url) {
+    const ua = navigator.userAgent;
     const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
     if (standalone && (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1))) { location.href = 'x-safari-' + url; return; }
     // Android: Edge が無いときは、今のブラウザで開く
@@ -28,9 +30,9 @@
 
   // ---- 予定(ドライブの GORA_TrainRecord.json の rsv.items)
   // 取り止めたラウンド(x.cancel)は出さない
-  const items = () => {
+  const items = (stopped) => {
     const d = load(K_DATA), it = d && d.items && typeof d.items === 'object' ? d.items : {};
-    return Object.entries(it).filter(([, x]) => x && !x.del && !x.cancel).map(([uid, x]) => Object.assign({}, x, { uid: uid }))
+    return Object.entries(it).filter(([, x]) => x && !x.del && !x.cancel === !stopped).map(([uid, x]) => Object.assign({}, x, { uid: uid }))
       .sort((a, b) => ((a.date || '') + (a.start || '')).localeCompare((b.date || '') + (b.start || '')));
   };
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
@@ -39,9 +41,12 @@
   const hm = (t) => String(t || '').replace(/^(\d:)/, '0$1');
   const nameOf = (x) => String(x.name || x.cid || '').replace(/\s*[(（]\s*旧\s*[:：]?[^()（）]*[)）]/g, '').trim();
   const BUS = { '完了': ['バス予約 完了', 'ok'], '不要': ['バス予約 不要', ''], '未了': ['バス予約 未了', 'ng'] };
-  function card(x, label) {
+  function goText(x) {
     const g = x.go || {}, mode = goMode(x);
-    const go = isTrain(mode) ? ((x.train && x.train.label) || '未検索') + (mode === 'traincar' ? ' → 車' : '') : mode === 'walkcar' ? ['車', hm(g.ride), g.place, g.text].filter(Boolean).join(' ') : g.text || '未入力';
+    return isTrain(mode) ? ((x.train && x.train.label) || '未検索') + (mode === 'traincar' ? ' → 車' : '') : mode === 'walkcar' ? ['車', hm(g.ride), g.place, g.text].filter(Boolean).join(' ') : g.text || '未入力';
+  }
+  function card(x, label) {
+    const mode = goMode(x), go = goText(x);
     const bv = x.brsv && x.brsv.s, bs = mode === 'bus' ? BUS[bv] || [BRSV[bv] ? 'バス予約: ' + BRSV[bv] : 'バス予約 要確認', ''] : null;
     return h('div', 'next', label ? h('div', 'label', label) : null,
       h('div', 'title', h('span', '', md(x.date) + ' ' + hm(x.start)), h('span', '', nameOf(x))),
@@ -262,34 +267,106 @@
     if (S.view === 'set') paintSync(); else paint(); // 入力中の設定画面は作り直さない
   }
   const syncText = () => {
-    if (!load(K_CFG)) return 'G.Drive : 未設定(「⚙ G.Drive 設定」で設定)';
+    if (!load(K_CFG)) return 'G.Drive : 未設定';
     if (S.busy) return 'G.Drive : 読み込み中…';
     const d = load(K_DATA), x = d && d.at ? new Date(d.at) : null;
     const at = x ? '読込 ' + (x.getMonth() + 1) + '/' + x.getDate() + ' (' + WD[x.getDay()] + ') ' + p2(x.getHours()) + ':' + p2(x.getMinutes()) : '';
     return S.err ? '⚠ G.Drive : ' + S.err + (at ? '(表示は ' + at + ' のもの)' : '') : 'G.Drive : ' + (at || '未読込');
   };
-  const paintSync = () => { const e = app.querySelector('.sync'); if (e) { e.textContent = syncText(); e.classList.toggle('err', !!S.err); } };
+  const dateTime = (t) => { const x = new Date(t); return x.getFullYear() + '/' + p2(x.getMonth() + 1) + '/' + p2(x.getDate()) + ' ' + p2(x.getHours()) + ':' + p2(x.getMinutes()); };
+  // メニューの「予定同期」の下の1行: 未設定・通信中・エラー・最終の日時
+  function paintAsy(e) {
+    const d = load(K_DATA), ng = !load(K_CFG) || (!S.busy && !!S.err);
+    e.textContent = !load(K_CFG) ? '未設定' : S.busy ? '通信中…' : S.err ? '⚠ ' + S.err : d && d.at ? dateTime(d.at) : '未読込';
+    e.classList.toggle('ng', ng);
+  }
+  const paintSync = () => {
+    const e = app.querySelector('.sync'), a = app.querySelector('.ga-asy');
+    if (e) { e.textContent = syncText(); e.classList.toggle('err', !!S.err); }
+    if (a) paintAsy(a);
+  };
 
   // 画面の移動を履歴に入れ、Android の「戻る」で1つ前の画面に戻れるようにする
   const show = (v, uid) => { S.view = v; S.uid = uid || ''; paint(); scrollTo(0, 0); };
   function goView(v, uid) { history.pushState({ gs: v, uid: uid || '' }, ''); show(v, uid); }
   const back = () => history.back();
-  function home() {
-    const all = items(), up = all.filter((x) => (x.date || '') >= today()), past = all.length - up.length;
-    const big = (cls, icon, t, sub, fn) => btn('big ' + cls, fn, h('span', 'icon', icon), h('span', '', h('b', '', t), h('small', '', sub)));
-    const row = (icon, t, note, fn) => btn('row', fn, h('span', '', icon), h('span', '', t), h('em', '', note));
-    const n = up.length ? Math.round((ymd(up[0].date) - ymd(today())) / 864e5) : 0;
+  // ---- メニュー。見た目と並びはスクリプトのスタート画面(src/start/start_view.js)に合わせる
+  const ST_IC = {
+    wx: '<path d="M11 18H7a4.5 4.5 0 0 1-.3-9 6 6 0 0 1 11.4 0"/><circle cx="17" cy="15" r="3.8"/><path d="M19.8 17.8 23 21"/>',
+    doc: '<path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM14.5 2v6H20M8 12h8M8 15.5h8M8 19h5"/>',
+    past: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+    ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+    list: '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+    plus: '<path d="M12 4v16M4 12h16"/>',
+    my: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6"/>',
+    score: '<path d="M5 20v-7M12 20V4M19 20V9" stroke-width="4"/>',
+    memo: '<path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/>',
+    db: '<ellipse cx="10" cy="5" rx="7" ry="2.8"/><path d="M3 5v12c0 1.5 3 2.8 7 2.8M3 11c0 1.5 3 2.8 7 2.8s7-1.3 7-2.8V5M18.5 13v8M15.5 18.5l3 3 3-3"/>',
+    sync: '<path d="M20 11V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h5M3 9h17M8 2v4M15 2v4M13.5 17a4 4 0 0 1 7-2.5M21 12.5v2.5h-2.5M21.5 17.5a4 4 0 0 1-7 2.5M14 22v-2.5h2.5"/>',
+    gear: '<circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7" stroke-width="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+  };
+  const stIc = (k) => { const e = h('span', { class: 'ga-aic ga-aic-' + k }); e.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ST_IC[k] + '</svg>'; return e; };
+  const svg = (k) => { const e = h('span', 'ga-aic ga-aic-' + k); e.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ST_IC[k] + '</svg>'; return e; };
+  const named = (b, label) => { b.title = label; b.setAttribute('aria-label', label); return b; };
+  const txt = (tag, text, cls) => h(tag, cls || '', text);
+  const day2 = (x) => (ymd(x.date) == null ? '日にち未入力 ' : md(x.date).replace(' ', '') + ' ') + hm(x.start);
+  // 次のラウンドの欄。after = その次の予定(幅が広いときだけ出す)
+  function nextBlock(x, after) {
+    const mode = goMode(x), n = Math.round((ymd(x.date) - ymd(today())) / 864e5);
+    const bv = x.brsv && x.brsv.s, bus = x.bus && x.bus.dep ? hm(x.bus.dep) + (x.bus.st ? ' ' + x.bus.st + '駅' : '') : '';
+    const go = goText(x), head = isTrain(mode) ? '🚃 ' + go : mode === 'walkcar' ? go.replace(/^車/, '🚗') : go;
+    // Windows はスクリプトの当日詳細(ブラウザ)を直接開く(dayBtn と同じ)
+    const open = () => (/Windows/.test(navigator.userAgent) && navigator.onLine ? openGora('#ga-rv=' + encodeURIComponent(x.uid)) : goView('day', x.uid));
+    const pill = (icon, label, fn) => named(btn('ga-apl', fn, svg(icon), txt('i', '›')), label);
+    const wx = '#ga-wx=' + encodeURIComponent(x.cid || '') + '_' + String(x.date || '').replace(/-/g, '') + '_' + String(x.start || '').replace(':', '');
     return [
-      up.length ? card(up[0], '次のラウンド(' + (n ? 'あと' + n + '日' : '今日') + ')')
-        : h('div', 'next', h('div', 'label', '次のラウンド'), h('div', 'detail', load(K_CFG) ? 'これからの予定はありません。' : '下の「⚙ G.Drive 設定」を入れると、予定が出ます。')),
-      h('div', 'grid',
-        big('r', 'R', '楽天GORAで予約 ↗', '楽天GORAを開き、検索・一覧表示へ', () => openGora('')),
-        big('', '📅', 'ラウンド一覧 (' + up.length + '件)', '予約済の予定・交通・バス', () => goView('list'))),
-      h('h2', '', 'その他'),
-      h('div', 'rows', row('🗂', '過去のラウンド履歴', past + '件', past ? () => goView('past') : null), row('📊', 'スコア一覧', '準備中'), row('🏌️', 'ギア購入記録', '準備中'), row('🗄', 'DB更新', '準備中')),
-      h('div', 'btns', btn('', load(K_CFG) ? sync : null, '🔄 予定を読み直す'), btn('', () => goView('set'), '⚙ G.Drive 設定')),
-      h('div', 'foot', 'アプリ v' + APP_VER + ' ／ ↗ はブラウザで開きます'),
+      h('div', 'ga-ant',
+        h('div', 'ga-and', txt('b', day2(x)), txt('small', n ? 'あと' + n + '日' : '今日')),
+        x.cid ? pill('wx', '天気', () => openGora(wx)) : h('span', ''),
+        btn('ga-ann', open, txt('span', nameOf(x))),
+        pill('doc', '当日詳細', open)),
+      h('div', 'ga-ago',
+        h('div', '', head),
+        mode === 'bus' ? h('div', '', txt('span', '🚌' + (bus ? ' ' + bus : '')), txt('b', BRSV[bv] || '予約 要確認', bv === '未了' ? 'ng' : '')) : null),
+      after ? btn('ga-anx', () => goView('day', after.uid), txt('span', '次の予定'), txt('b', day2(after)), txt('em', nameOf(after)), txt('i', '›')) : null,
     ];
+  }
+  function home() {
+    const all = items(), up = all.filter((x) => (x.date || '') >= today()), nPast = all.length - up.length, nStop = items(true).length;
+    const item = (icon, label, count, fn, cls) => btn(cls || '', fn, svg(icon), txt('span', label), count == null ? null : txt('small', String(count)));
+    const soon = (icon, label) => btn('ga-apr', null, svg(icon), txt('span', label), txt('em', '準備中'), txt('i', '›'));
+    const sec = (cls, title, ...kids) => h('section', cls, title ? txt('h2', title) : null, ...kids);
+    const my = h('a', 'ga-amy', svg('my'), txt('span', 'My Page'));
+    my.href = MYPAGE; my.target = '_blank'; my.rel = 'noopener';
+    my.onclick = (e) => { e.preventDefault(); openUrl(MYPAGE); };
+    const asy = h('p', 'ga-asy');
+    paintAsy(asy);
+    const bSync = btn('ga-asm', () => (load(K_CFG) ? sync() : goView('set')), svg('sync'), txt('span', '予定同期'));
+    return h('div', 'gh', h('div', 'ga-awr',
+      h('div', 'ga-aph', txt('b', APP_NAME), txt('span', 'アプリ v' + APP_VER)),
+      h('div', 'ga-agr',
+        sec('ga-apn', '次のラウンド', ...(up.length ? nextBlock(up[0], up[1])
+          : [txt('div', load(K_CFG) ? 'これからの予定はありません。「追加」で登録できます。' : '下の歯車で G.Drive を設定すると、予定が出ます。', 'ga-ano')])),
+        h('div', 'ga-acl',
+          sec('', '予約済ラウンド', h('div', 'ga-arw',
+            item('past', '過去', nPast, nPast ? () => goView('past') : null),
+            item('ban', '取消済', nStop, nStop ? () => goView('stop') : null),
+            item('list', '一覧', up.length, () => goView('list')),
+            item('plus', '追加', null, () => openGora('#ga-rv=list'), 'ga-agn'))),
+          sec('', '楽天GORA', h('div', 'ga-arw', my, item('plus', '新規予約', null, () => openGora(''), 'ga-agn'))),
+          sec('ga-aot', '', soon('score', 'スコア一覧'), soon('memo', 'ゴルフメモ')),
+          h('div', 'ga-abs',
+            h('div', '', btn('ga-abt', null, svg('db'), txt('span', 'MasterDB更新')), h('p', '', 'アプリでは使いません')),
+            h('div', '', h('div', 'ga-asp', bSync, named(btn('ga-ags', () => goView('set'), svg('gear')), 'G.Drive の設定')), asy))))));
+  }
+  // 取り止めたラウンド(見るだけ)
+  function stopList() {
+    const a = items(true).reverse();
+    return [h('div', 'btns', btn('', back, '← メニュー')), h('h2', '', '取り止めたラウンド履歴 (' + a.length + '件)'),
+      ...(a.length ? a.map((x) => h('div', 'next',
+        h('div', 'title', h('span', '', (x.date || '').slice(0, 4) + '/' + md(x.date) + ' ' + hm(x.start)), h('span', '', nameOf(x))),
+        h('div', 'detail', ['理由: ' + ((x.cancel && x.cancel.why) || '未入力'), x.cancel && x.cancel.memo, x.cancel && x.cancel.fee ? '取消料: ' + x.cancel.fee : ''].filter(Boolean).join('\n'))))
+        : [h('div', 'detail', 'ありません。')])];
   }
   function list(past) {
     const a = items().filter((x) => ((x.date || '') < today()) === past);
@@ -317,9 +394,10 @@
   }
   function paint() {
     const v = S.view;
+    if (v === 'home') { app.replaceChildren(h('main', 'home', home())); return; }
     app.replaceChildren(
       h('header', '', h('b', '', '⛳ ' + APP_NAME), h('span', 'sync' + (S.err ? ' err' : ''), syncText())),
-      h('main', '', ...(v === 'list' ? list(false) : v === 'past' ? list(true) : v === 'day' ? day() : v === 'set' ? setting() : home())));
+      h('main', '', ...(v === 'list' ? list(false) : v === 'past' ? list(true) : v === 'day' ? day() : v === 'stop' ? stopList() : setting())));
   }
 
   history.replaceState({ gs: 'home', uid: '' }, ''); // 読み直したときはメニューから

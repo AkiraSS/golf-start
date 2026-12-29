@@ -55,3 +55,96 @@ body{margin:0;background:#f4f4f4;color:#222;font:14px/1.5 sans-serif}
 #app .kv .fees{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:8px;white-space:normal}
 #app .kv .fees b{font-weight:normal;white-space:nowrap}
 #app .kv .fees i{font-style:normal;white-space:pre-line;min-width:0}
+/* メニュー: スクリプトのスタート画面(golf-planner の src/core/styles.js の #ga-app)と同じ指定 */
+#app main.home{max-width:none;margin:0;padding:0 0 env(safe-area-inset-bottom);background:#fff}
+#app .gh{min-height:100vh;background:#fff;color:#111;font:14px/1.5 -apple-system,"Segoe UI","Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif}
+#app .gh *{box-sizing:border-box}
+#app .gh button{font:inherit;color:#111;background:none;border:0;margin:0;padding:0;cursor:pointer}
+#app .gh button:disabled{cursor:default}
+#app .gh h2{margin:0;background:#eeeef2;font-size:17px;padding:9px 16px}
+#app .gh section{margin:0}
+#app .gh .ga-awr{max-width:600px;margin:0 auto;padding-bottom:30px}
+#app .gh .ga-aph{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;padding:13px 16px 11px;border-bottom:1px solid #d8d8dc}
+#app .gh .ga-aph b{font-size:24px}
+#app .gh .ga-aph span{font-size:12px;color:#444}
+#app .gh .ga-apn>h2{display:none}
+#app .gh .ga-ant{display:grid;grid-template-columns:minmax(0,1fr) 92px;grid-template-rows:auto auto;column-gap:10px;align-items:center;margin:14px 12px 0 16px}
+#app .gh .ga-and,#app .gh .ga-ann{border-left:5px solid #0b6b17;padding:0 0 0 10px;align-self:stretch;display:flex;align-items:center;min-width:0;min-height:48px;font-weight:700;text-align:left}
+#app .gh .ga-and{flex-wrap:wrap;column-gap:10px}
+#app .gh .ga-and b{font-size:22px}
+#app .gh .ga-and small{font-size:12px;color:#0b6b17;white-space:nowrap}
+#app .gh button.ga-ann{border-left:5px solid #0b6b17;padding:0 0 0 10px;font-size:19px;line-height:1.35;font-weight:700;overflow-wrap:anywhere}
+#app .gh button.ga-apl{height:44px;margin:2px 0;border-radius:22px;background:#e6f7e2;color:#0b6b17;display:grid;grid-template-columns:1fr 14px;align-items:center;justify-items:center;padding:0 14px 0 10px}
+#app .gh .ga-apl i{font-style:normal;font-size:24px;font-weight:700;line-height:1}
+#app .gh .ga-aic{display:inline-flex;width:20px;height:20px;flex:none;color:#0b6b17}
+#app .gh .ga-aic svg{width:100%;height:100%;display:block}
+#app .gh .ga-apl .ga-aic{width:30px;height:28px}
+#app .gh .ga-ago{padding:8px 16px 14px 31px;font-size:15px;line-height:1.7;white-space:pre-line}
+#app .gh .ga-ago b{margin-left:12px;color:#6b6b6b}
+#app .gh .ga-ago b.ng{color:#d00000}
+#app .gh .ga-ano{padding:18px 16px;color:#444}
+#app .gh button.ga-anx{display:none}
+#app .gh .ga-arw{display:flex;border-bottom:1px solid #d8d8dc}
+#app .gh .ga-arw>*{flex:1;min-width:0;min-height:52px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:15px;white-space:nowrap;position:relative;color:#111;text-decoration:none}
+#app .gh .ga-arw>*+*:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:1px;background:#d0d0d4}
+#app .gh .ga-arw small{font-size:11px;color:#666}
+#app .gh .ga-arw>.ga-agn{color:#0b6b17}
+#app .gh .ga-arw>:disabled{opacity:.45}
+#app .gh .ga-aot{margin-top:14px;border-top:1px solid #d8d8dc;padding:0 8px}
+#app .gh .ga-aot .ga-apr{display:flex;width:100%;align-items:center;gap:12px;min-height:52px;padding:0 8px;border-bottom:1px solid #d8d8dc;font-size:16px;text-align:left}
+#app .gh .ga-apr .ga-aic{width:22px;height:22px}
+#app .gh .ga-apr em{margin-left:auto;font-style:normal;font-size:13px;color:#666}
+#app .gh .ga-apr i{font-style:normal;font-size:24px;color:#666;line-height:1}
+#app .gh .ga-abs{display:flex;gap:8px;align-items:flex-start;padding:16px 12px 0}
+#app .gh .ga-abs>div{flex:1;min-width:0}
+#app .gh .ga-abt,#app .gh .ga-asp{height:48px;border:1px solid #c9c9ce;border-radius:24px;box-shadow:0 1px 2px #0001}
+#app .gh button.ga-abt{width:100%;border:1px solid #c9c9ce;display:flex;align-items:center;justify-content:center;gap:7px;font-size:15px;white-space:nowrap}
+#app .gh .ga-asp{display:flex;overflow:hidden}
+#app .gh .ga-asp .ga-asm{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:7px;font-size:15px;white-space:nowrap}
+#app .gh .ga-asp .ga-ags{flex:none;width:48px;border-left:1px solid #c9c9ce;display:flex;align-items:center;justify-content:center}
+#app .gh .ga-abs p{margin:0;padding:4px 0 0;text-align:center;font-size:12px;color:#666;overflow-wrap:anywhere}
+#app .gh .ga-abs p.ng{color:#d00000;font-weight:700}
+@media (hover:hover){#app .gh .ga-arw>:not(:disabled):hover,#app .gh .ga-abt:not(:disabled):hover,#app .gh .ga-asp button:hover,#app .gh button.ga-anx:hover,#app .gh button.ga-ann:hover{background:#eef7ee}}
+@media (max-width:359px){#app .gh .ga-arw>*{font-size:13px;gap:3px}#app .gh .ga-arw .ga-aic{width:16px;height:16px}}
+/* 幅が 900px 以上(PC): 左に次のラウンド、右にそのほか */
+@media (min-width:900px){
+  #app .gh .ga-awr{max-width:1280px}
+  #app .gh .ga-aph{padding:16px 24px}
+  #app .gh .ga-aph b{font-size:30px}
+  #app .gh .ga-aph span{font-size:15px}
+  #app .gh .ga-agr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;padding:20px 24px 0}
+  #app .gh .ga-agr section{border:1px solid #d0d0d6;border-radius:12px;overflow:hidden}
+  #app .gh .ga-apn{display:flex;flex-direction:column}
+  #app .gh .ga-apn>h2{display:block}
+  #app .gh h2{padding:9px 18px}
+  #app .gh .ga-acl{display:flex;flex-direction:column;gap:12px;min-width:0}
+  #app .gh .ga-ant{grid-template-columns:minmax(0,1fr) 84px;margin:20px 12px 0 16px}
+  #app .gh button.ga-apl{height:40px;margin:4px 0;padding:0 10px 0 6px}
+  #app .gh .ga-apl .ga-aic{height:24px}
+  #app .gh .ga-ago{padding:14px 16px 16px 34px;font-size:16px;line-height:1.9}
+  #app .gh button.ga-anx{display:flex;align-items:center;gap:10px;margin:auto 14px 0;min-height:48px;padding:0 4px;border-top:1px solid #d8d8dc;text-align:left}
+  #app .gh .ga-anx span{font-size:13px;color:#666;white-space:nowrap}
+  #app .gh .ga-anx b{white-space:nowrap}
+  #app .gh .ga-anx em{flex:1;min-width:0;font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #app .gh .ga-anx i{font-style:normal;font-size:20px;color:#666}
+  #app .gh .ga-arw{border:0}
+  #app .gh .ga-arw>*{min-height:44px;font-size:14px}
+  #app .gh .ga-aot{margin:0;padding:0 14px}
+  #app .gh .ga-aot .ga-apr{min-height:42px}
+  #app .gh .ga-aot .ga-apr:last-child{border-bottom:0}
+  #app .gh .ga-abs{padding:0}
+  #app .gh .ga-abt,#app .gh .ga-asp{height:40px}
+}
+@media (min-width:1100px){
+  #app .gh .ga-ant{grid-template-columns:minmax(0,1fr) 112px;margin:24px 18px 0 22px}
+  #app .gh .ga-and b{font-size:28px}
+  #app .gh .ga-and small{font-size:15px}
+  #app .gh .ga-and,#app .gh button.ga-ann{border-left-width:7px;padding-left:14px}
+  #app .gh button.ga-ann{font-size:23px}
+  #app .gh .ga-ago{padding:18px 20px 20px 42px;font-size:19px}
+  #app .gh .ga-arw>*{font-size:16px;gap:6px}
+}
+#app .gh .ga-aph{padding-top:calc(13px + env(safe-area-inset-top))}
+#app .gh .ga-arw a{cursor:pointer}
+#app .gh h2{color:#111}
+#app .gh button.ga-abt:disabled{opacity:.45}
