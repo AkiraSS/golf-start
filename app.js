@@ -3,7 +3,7 @@
 // 予定は Google ドライブの窓口(Apps Script)から読むだけで、書き込まない。URL・合言葉・予定はこの端末の中だけに置く。
 (function () {
   'use strict';
-  const APP_NAME = 'Golf Planner', APP_VER = '0.4';
+  const APP_NAME = 'Golf Planner', APP_VER = '0.5 test';
   const GORA = 'https://gora.golf.rakuten.co.jp/';
   const K_CFG = 'gs-drive', K_DATA = 'gs-data';
   const WD = '日月火水木金土';
@@ -351,7 +351,8 @@
             item('ban', '取消', nStop, nStop ? () => goView('list', 'stop') : null),
             item('list', '予定', up.length, () => goView('list', 'up')),
             item('plus', '追加', null, () => openGora('#ga-rv=list'), 'ga-agn'))),
-          sec('', '楽天GORA', h('div', 'ga-arw', my, item('plus', '新規予約', null, () => openGora(''), 'ga-agn'))),
+          sec('', '楽天GORA', h('div', 'ga-arw', my, item('plus', '新規予約', null, () => openGora(''), 'ga-agn'),
+            item('plus', '新規予約(新)', null, () => openGora('#ga-new=1'), 'ga-agn'))),
           sec('ga-aot', '', soon('score', 'スコア一覧'), soon('memo', 'ゴルフメモ')),
           h('div', 'ga-abs',
             h('div', '', btn('ga-abt', null, svg('db'), txt('span', 'MasterDB更新')), h('p', '', 'アプリでは使いません')),
